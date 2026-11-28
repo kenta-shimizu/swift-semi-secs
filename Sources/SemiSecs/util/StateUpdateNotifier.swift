@@ -12,15 +12,15 @@ internal final class StateUpdateNotifier<T: Equatable & Sendable>: Sendable {
     
     private struct ContinuationWrapper: Sendable {
         
-        internal let uuid = UUID()
-        internal let continuation: AsyncStream<T>.Continuation
+        fileprivate let uuid = UUID()
+        fileprivate let continuation: AsyncStream<T>.Continuation
         
-        internal init(_ continuation: AsyncStream<T>.Continuation) {
+        fileprivate init(_ continuation: AsyncStream<T>.Continuation) {
             self.continuation = continuation
         }
     }
     
-    private struct Inner: Sendable {
+    private struct DeepInner: Sendable {
         internal var shutdown: Bool
         internal var lastState: T
         internal let stream: AsyncStream<T>
@@ -69,12 +69,13 @@ internal final class StateUpdateNotifier<T: Equatable & Sendable>: Sendable {
         
     }
     
-    private let inner: Mutex<Inner>
+    private let inner: Mutex<DeepInner>
     
     internal init(state: T) {
-        self.inner = Mutex<Inner>(Inner(state: state))
+        self.inner = Mutex<DeepInner>(DeepInner(state: state))
     }
     
+    /// last state.
     internal var lastState: T {
         get { self.inner.withLock { $0.lastState } }
     }
@@ -83,7 +84,11 @@ internal final class StateUpdateNotifier<T: Equatable & Sendable>: Sendable {
         self.inner.withLock { $0.finish() }
     }
     
-    internal func yield(_ state: T) {
+    /// Update state.
+    ///
+    /// - Parameters:
+    ///   - state: the update state
+    internal func update(_ state: T) {
         self.inner.withLock { $0.yield(state) }
     }
     

@@ -31,7 +31,7 @@ internal final class SECS1MessageTransactor: Sendable {
                 }
                 group.addTask {
                     while !Task.isCancelled {
-                        self.resetFlag.yield(false)
+                        self.resetFlag.update(false)
                         let result = try await self.resetFlag.until(true, timeout: timeout)
                         guard result else {
                             // timeout
@@ -54,7 +54,7 @@ internal final class SECS1MessageTransactor: Sendable {
         }
         
         fileprivate func reset() {
-            self.resetFlag.yield(true)
+            self.resetFlag.update(true)
         }
     }
     

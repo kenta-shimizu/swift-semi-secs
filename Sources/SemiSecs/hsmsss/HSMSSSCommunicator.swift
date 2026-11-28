@@ -13,8 +13,10 @@ import Synchronization
 /// HSMS-SS-Communicator
 public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SECSMessageReceivable, HSMSConnectionStateDetectable, Sendable {
     
-    /// HSMS-SS communicator config.
-    public struct HSMSSSCommunicatorConfig: HSMSCommunicatorConfig, Sendable {
+    /// HSMS-SS communicator Config.
+    ///
+    /// - Note: Although declared as a `struct`, this type has **reference semantics**.
+    public struct Config: HSMSCommunicatorConfig, Sendable {
         
         private final class Inner: Sendable {
             fileprivate let sessionId = Mutex<UInt16>(10)
@@ -114,10 +116,10 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     
     // MARK: - var
     
-    private let _config = Mutex<HSMSSSCommunicatorConfig>(HSMSSSCommunicatorConfig())
+    private let _config = Mutex<Config>(Config())
     
     /// Config
-    public var config: HSMSSSCommunicatorConfig {
+    public var config: Config {
         get { self._config.withLock { $0 } }
         set { self._config.withLock { $0 = newValue } }
     }
@@ -169,8 +171,8 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     /// Mark start, throws if already started or shutdown.
     ///
     /// - Throws:
-    ///   - `StartAndShutdownError.alreadyShutdowned: if already shutdown.
-    ///   - `StartAndShutdownError.alreadyStarted:  if already started.
+    ///   - `StartAndShutdownError.alreadyShutdowned`: if already shutdown.
+    ///   - `StartAndShutdownError.alreadyStarted`: if already started.
     public func start() throws {
         try self.start(queue: DispatchQueue(label: "defaultDispatchQueueLabel"))
     }
@@ -181,7 +183,7 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     ///   - queue: the DispatchQueue
     /// - Throws:
     ///   - `StartAndShutdownError.alreadyShutdowned`: if already shutdown.
-    ///   - `StartAndShutdownError.alreadyStarted`:  if already started.
+    ///   - `StartAndShutdownError.alreadyStarted`: if already started.
     public func start(queue: DispatchQueue) throws {
         try self.startAndShutdown.start()
         
@@ -192,14 +194,12 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
                 let stream = self.transactor.willSendMessageStream()
                 for await pair in stream {
                     pair.connection.send(content: pair.message.data, contentContext: .defaultMessage, isComplete: true, completion: .contentProcessed({ error in
-                        Task {
-                            self.transactor.yield(sendedMessage: pair.message, connection: pair.connection, error: error)
-                            if let error = error {
-                                Logger.nwConnection.error("\(error)")
-                            } else {
-                                self._didSendWholeHSMSMessage.accept(pair.message, pair.connection)
-                                Logger.sendedHSMSMessage.notice("\(String(describing: pair.message))")
-                            }
+                        self.transactor.yield(sendedMessage: pair.message, connection: pair.connection, error: error)
+                        if let error = error {
+                            Logger.nwConnection.error("\(error)")
+                        } else {
+                            self._didSendWholeHSMSMessage.accept(pair.message, pair.connection)
+                            Logger.sendedHSMSMessage.notice("\(String(describing: pair.message))")
                         }
                     }))
                 }

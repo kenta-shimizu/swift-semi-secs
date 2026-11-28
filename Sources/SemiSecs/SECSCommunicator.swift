@@ -23,6 +23,9 @@ public protocol SECSReceiveError: SECSError {
 public protocol SECSCommunicatorError: SECSError {
 }
 
+/// SECSCommunicatorTimeoutConfig.
+///
+/// - Note: Although declared as a `struct`, this type has **reference semantics**.
 public struct SECSCommunicatorTimeoutConfig: Sendable {
     
     private final class Inner: Sendable {

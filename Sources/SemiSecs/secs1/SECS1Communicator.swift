@@ -79,11 +79,11 @@ public protocol SECS1CommunicatorConfig: SECSCommunicatorConfig {
     var isMaster: Bool { get set }
     
     /// Retry
-    var retry: UInt { get set }
+    var retry: Int { get set }
     
 }
 
 /// SECS1Communicator
-public protocol SECS1Communicator: SECSCommunicator {
+public protocol SECS1Communicator: SECSCommunicator, SECS1MessageSendable, SECSMessageReceivable, SECS1MessageReceivable, SECSCommunicatingDetectable {
     
 }

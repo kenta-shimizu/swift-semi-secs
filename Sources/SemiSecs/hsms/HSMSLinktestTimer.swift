@@ -49,7 +49,7 @@ internal final class HSMSLinktestTimer: Sendable {
         Task.detached {
             do {
                 while !Task.isCancelled {
-                    self.resetFlag.yield(false)
+                    self.resetFlag.update(false)
                     if self.autoLinktest!() {
                         let result = try await self.resetFlag.until(true, timeout: self.linktestDuration!())
                         if result == false {
@@ -70,7 +70,7 @@ internal final class HSMSLinktestTimer: Sendable {
     
     internal func reset() {
         guard self.startAndShutdown.isRunning else { return }
-        self.resetFlag.yield(true)
+        self.resetFlag.update(true)
     }
     
     internal func shutdown() {

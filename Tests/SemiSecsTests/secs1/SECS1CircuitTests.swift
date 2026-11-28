@@ -60,9 +60,23 @@ struct SECS1CircuitTests {
         let hostCircuit = slavbeCircuit()
         
         // equip
-        equipCircuit.transactor = { equipTransactor }
         equipCircuit.sender = {
             hostCircuit.yield(receiveBytes: $0)
+        }
+        Task {
+            for await message in equipCircuit.didReceiveMessageStream() {
+                equipTransactor.yield(receiveMessage: message)
+            }
+        }
+        Task {
+            for await block in equipCircuit.didReceiveMessageBlockStream() {
+                equipTransactor.reset(block: block)
+            }
+        }
+        Task {
+            for await pair in equipCircuit.didSendMessageAndErrorStream() {
+                equipTransactor.yield(sendedMessage: pair.sendedMessage, error: pair.error)
+            }
         }
         Task {
             for await message in equipTransactor.willSendMessageStream() {
@@ -80,9 +94,23 @@ struct SECS1CircuitTests {
         }
         
         // host
-        hostCircuit.transactor = { hostTransactor }
         hostCircuit.sender = {
             equipCircuit.yield(receiveBytes: $0)
+        }
+        Task {
+            for await message in hostCircuit.didReceiveMessageStream() {
+                hostTransactor.yield(receiveMessage: message)
+            }
+        }
+        Task {
+            for await block in hostCircuit.didReceiveMessageBlockStream() {
+                hostTransactor.reset(block: block)
+            }
+        }
+        Task {
+            for await pair in hostCircuit.didSendMessageAndErrorStream() {
+                hostTransactor.yield(sendedMessage: pair.sendedMessage, error: pair.error)
+            }
         }
         Task {
             for await message in hostTransactor.willSendMessageStream() {

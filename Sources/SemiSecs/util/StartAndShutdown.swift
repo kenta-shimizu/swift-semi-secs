@@ -31,7 +31,9 @@ public enum StartAndShutdownError: Error, CustomStringConvertible, CustomDebugSt
 }
 
 /// StartAndShutdonw marking.
-internal final class StartAndShutdown: Sendable {
+///
+/// - Note: Although declared as a `struct`, this type has **reference semantics**.
+internal struct StartAndShutdown: Sendable {
     
     private enum StartAndShutdownState {
         case standby
@@ -39,10 +41,19 @@ internal final class StartAndShutdown: Sendable {
         case shutdown
     }
     
-    private let stateNotifier: Mutex<StateUpdateNotifier<StartAndShutdownState>>
-
+    private final class Inner: Sendable {
+        
+        fileprivate let stateNotifier: Mutex<StateUpdateNotifier<StartAndShutdownState>>
+        
+        fileprivate init() {
+            self.stateNotifier = Mutex<StateUpdateNotifier<StartAndShutdownState>>(StateUpdateNotifier<StartAndShutdownState>(state: .standby))
+        }
+    }
+    
+    private let inner = Inner()
+    
     internal init() {
-        self.stateNotifier = Mutex<StateUpdateNotifier<StartAndShutdownState>>(StateUpdateNotifier<StartAndShutdownState>(state: .standby))
+        // Nothing
     }
     
     /// Mark running, throws if already started or shutdown.
@@ -51,10 +62,10 @@ internal final class StartAndShutdown: Sendable {
     ///   - `StartAndShutdownError.alreadyShutdowned`: if already shutdown.
     ///   - `StartAndShutdownError.alreadyStarted`:  if already started.
     internal func start() throws {
-        try self.stateNotifier.withLock {
+        try self.inner.stateNotifier.withLock {
             switch $0.lastState {
             case .standby:
-                $0.yield(.running)
+                $0.update(.running)
             case .running:
                 throw StartAndShutdownError.alreadyStarted
             case .shutdown:
@@ -68,10 +79,10 @@ internal final class StartAndShutdown: Sendable {
     /// - Returns: true if already shutdown, otherwise false.
     @discardableResult
     internal func shutdown() -> Bool {
-        self.stateNotifier.withLock {
+        self.inner.stateNotifier.withLock {
             switch $0.lastState {
             case .standby, .running:
-                $0.yield(.shutdown)
+                $0.update(.shutdown)
                 $0.shutdown()
                 return false
             case .shutdown:
@@ -82,7 +93,7 @@ internal final class StartAndShutdown: Sendable {
     
     /// isRunning
     internal var isRunning: Bool {
-        self.stateNotifier.withLock {
+        self.inner.stateNotifier.withLock {
             return $0.lastState == .running
         }
     }
@@ -92,7 +103,7 @@ internal final class StartAndShutdown: Sendable {
     /// - Throws:
     ///   - `CancellationError`: if already shutdown.
     internal func untilShutdown() async throws {
-        let notifier = self.stateNotifier.withLock { $0 }
+        let notifier = self.inner.stateNotifier.withLock { $0 }
         try await notifier.until(.shutdown)
     }
     

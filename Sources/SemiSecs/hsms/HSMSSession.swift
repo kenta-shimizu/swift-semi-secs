@@ -48,7 +48,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
             guard self.connection == nil else { return false }
             self.connection = connection
             for s in state {
-                self.hsmsConnectionStateUpdateNotifier.yield(s)
+                self.hsmsConnectionStateUpdateNotifier.update(s)
                 self.logging(state: s)
             }
             return true
@@ -56,7 +56,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         
         internal mutating func set(state: HSMSConnectionState...) {
             for s in state {
-                self.hsmsConnectionStateUpdateNotifier.yield(s)
+                self.hsmsConnectionStateUpdateNotifier.update(s)
                 self.logging(state: s)
             }
         }
@@ -133,7 +133,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
             let stream = self.connectionAndState.withLock { $0.hsmsConnectionStateUpdateNotifier.stateUpdateStream() }
             for await state in stream {
                 self._didUpdateHSMSConnectionState.accept(state)
-                self.communicatableNotifier.yield(state == .selected)
+                self.communicatableNotifier.update(state == .selected)
             }
         }
         // SECS-Communicate-State notifier
@@ -171,7 +171,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
 
     public var didUpdateCommunicationState: ((Bool) -> Void)? {
         get { self._didUpdateCommunicationState.consumer }
-        set { self._didUpdateCommunicationState.consumer = newValue }
+        set { self._didUpdateCommunicationState.consumer = newValue}
     }
     
     private let _didUpdateHSMSConnectionState = MutexConsumerWrapper<HSMSConnectionState>()

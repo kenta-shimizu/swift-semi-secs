@@ -6,12 +6,27 @@
 //
 
 import Foundation
+import os
 import Synchronization
 
 internal final class SECS1Circuit: Sendable {
     
+    internal struct SendedSECS1MessageAndErrorPair: Sendable {
+        
+        internal let sendedMessage: SECS1Message
+        internal let error: Error?
+        
+        fileprivate init(sendedMessage: SECS1Message, error: Error?) {
+            self.sendedMessage = sendedMessage
+            self.error = error
+        }
+    }
+    
     private let startAndShutdown = StartAndShutdown()
     private let queue = SECS1RecweiveByteAndSendMessageQueue()
+    private let (receiveMessageStream, receiveMessageContinuation) = AsyncStream.makeStream(of: SECS1Message.self)
+    private let (receiveBlockStream, receiveBlockContinuation) = AsyncStream.makeStream(of: SECS1Message.Block.self)
+    private let (sendedMessageAndErrorStream, sendedMessageAndErrorContinuation) = AsyncStream.makeStream(of: SendedSECS1MessageAndErrorPair.self)
     
     internal init() {
         // Nothing
@@ -22,13 +37,6 @@ internal final class SECS1Circuit: Sendable {
     }
     
     // MARK: - closure
-    
-    private let _transactor = Mutex<(@Sendable () -> SECS1MessageTransactor)?>(nil)
-    
-    internal var transactor: (@Sendable () -> SECS1MessageTransactor)? {
-        get { self._transactor.withLock { $0 } }
-        set { self._transactor.withLock { $0 = newValue } }
-    }
     
     private let _sender = Mutex<(@Sendable (Data) -> Void)?>(nil)
     
@@ -80,6 +88,7 @@ internal final class SECS1Circuit: Sendable {
     
     internal func yield(receiveBytes: Data) {
         self.queue.yield(receiveBytes: receiveBytes)
+        self.logging(receiveBytes: receiveBytes)
     }
     
     // MARK: - circuit
@@ -94,10 +103,7 @@ internal final class SECS1Circuit: Sendable {
                 // Nothing
             }
             catch {
-                
-                // TODO
-                // logging
-                print(error)
+                Logger.communicator.error("\(error)")
             }
         }
     }
@@ -107,6 +113,9 @@ internal final class SECS1Circuit: Sendable {
             return
         }
         self.queue.shutdown()
+        self.receiveMessageContinuation.finish()
+        self.receiveBlockContinuation.finish()
+        self.sendedMessageAndErrorContinuation.finish()
     }
     
     private let ENQ = UInt8(0x05)
@@ -124,14 +133,20 @@ internal final class SECS1Circuit: Sendable {
                 for _ in 0...self.retry!() {
                     self.send(byte: ENQ)
                     guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()) else {
+                        self.loggingTimeoutT2()
                         continue
                     }
                     if b == ENQ {
                         // conflict
                         if self.isMaster!() {
                             // Master, wait EOT once
-                            guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()),
-                                  b == EOT else {
+                            guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()) else {
+                                self.loggingTimeoutT2()
+                                continue
+                            }
+                            
+                            guard b == EOT else {
+                                self.logging(unexpected: b, expected: EOT)
                                 continue
                             }
                             
@@ -158,6 +173,7 @@ internal final class SECS1Circuit: Sendable {
                         continue top
                         
                     } else {
+                        logging(unexpected: b, expected: EOT)
                         continue
                     }
                 }
@@ -166,7 +182,7 @@ internal final class SECS1Circuit: Sendable {
                 try self.queue.removeFirstSendMessage()
                 
                 // send block failed. retry overself
-                self.transactor!().yield(sendedMessage: message, error: SECS1SendError.sendFailedByRetryOver(message: message))
+                self.yield(sendedMessage: message, error: SECS1SendError.sendFailedByRetryOver(message: message))
                 
                 continue top
             }
@@ -190,6 +206,7 @@ internal final class SECS1Circuit: Sendable {
     }
     
     private func send(data: Data) {
+        self.logging(sendBytes: data)
         self.sender!(data)
     }
     
@@ -211,12 +228,14 @@ internal final class SECS1Circuit: Sendable {
             // receive 1st length byte
             guard let lengthByte = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()) else {
                 self.send(byte: NAK)
+                self.loggingTimeoutT2()
                 return nil
             }
             
             guard (10...254).contains(lengthByte) else {
                 try await innerGarbageReceiveBytes()
                 self.send(byte: NAK)
+                self.loggingOutOfRange(length: lengthByte)
                 return nil
             }
             
@@ -227,6 +246,7 @@ internal final class SECS1Circuit: Sendable {
             while data.count < length {
                 guard let bs = try await self.queue.pollReceiveByte(capacity: (length - data.count), timeout: self.timeoutT1!()) else {
                     self.send(byte: NAK)
+                    self.loggingTimeoutT1()
                     return nil
                 }
                 data.append(bs)
@@ -237,6 +257,7 @@ internal final class SECS1Circuit: Sendable {
                   block.sumCheck else {
                 try await innerGarbageReceiveBytes()
                 self.send(byte: NAK)
+                loggingSumCheckError(bytes: data)
                 return nil
             }
             
@@ -245,12 +266,16 @@ internal final class SECS1Circuit: Sendable {
             return block
         }
         
-        guard let block = try await innerReceive(),
-              block.blockNumber <= 1 else {
+        guard let block = try await innerReceive() else {
             return
         }
         
-        self.transactor!().reset(block: block)
+        guard block.blockNumber <= 1 else {
+            self.loggingNotFirstBlock(bytes: block.data)
+            return
+        }
+
+        self.receiveBlockContinuation.yield(block)
         
         var blocks: [SECS1Message.Block] = []
         blocks.append(block)
@@ -258,9 +283,11 @@ internal final class SECS1Circuit: Sendable {
         // receive rest blocks
         while blocks.last!.ebit == false {
             guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT4!()) else {
+                self.loggingTimeoutT4()
                 return
             }
             guard b == ENQ else {
+                self.logging(unexpected: b, expected: ENQ)
                 continue
             }
             
@@ -276,12 +303,12 @@ internal final class SECS1Circuit: Sendable {
                 return
             }
             
-            self.transactor!().reset(block: block)
+            self.receiveBlockContinuation.yield(block)
             blocks.append(block)
         }
         
         let message = SECS1MessageDecoder.shared.decode(blocks)
-        self.transactor!().yield(receiveMessage: message)
+        self.receiveMessageContinuation.yield(message)
     }
     
     /// Send 1st and rest message blocks, Returns true if 1st block send success, otherwise false.
@@ -296,8 +323,13 @@ internal final class SECS1Circuit: Sendable {
         func innerSend(block: SECS1Message.Block) async throws -> Bool {
             self.send(data: block.data)
             
-            guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()),
-                  b == ACK else {
+            guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()) else {
+                self.loggingTimeoutT2()
+                return false
+            }
+            
+            guard b == ACK else {
+                self.logging(unexpected: b, expected: ACK)
                 return false
             }
             
@@ -317,8 +349,13 @@ internal final class SECS1Circuit: Sendable {
             for _ in 0...self.retry!() {
                 self.send(byte: ENQ)
                 
-                guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()),
-                      b == EOT else {
+                guard let b = try await self.queue.pollReceiveByte(timeout: self.timeoutT2!()) else {
+                    self.loggingTimeoutT2()
+                    continue
+                }
+                
+                guard b == EOT else {
+                    self.logging(unexpected: b, expected: EOT)
                     continue
                 }
                 
@@ -331,15 +368,80 @@ internal final class SECS1Circuit: Sendable {
             }
             
             // send block failed. retry overself
-            self.transactor!().yield(sendedMessage: message, error: SECS1SendError.sendFailedByRetryOver(message: message))
+            self.yield(sendedMessage: message, error: SECS1SendError.sendFailedByRetryOver(message: message))
             
             return true
         }
         
         // success all blocks
-        self.transactor!().yield(sendedMessage: message, error: nil)
+        self.yield(sendedMessage: message, error: nil)
 
         return true
+    }
+    
+    internal func didReceiveMessageStream() -> AsyncStream<SECS1Message> {
+        return self.receiveMessageStream
+    }
+    
+    internal func didReceiveMessageBlockStream() -> AsyncStream<SECS1Message.Block> {
+        return self.receiveBlockStream
+    }
+    
+    internal func didSendMessageAndErrorStream() -> AsyncStream<SendedSECS1MessageAndErrorPair> {
+        return self.sendedMessageAndErrorStream
+    }
+    
+    private func yield(sendedMessage: SECS1Message, error: Error?) {
+        let pair = SendedSECS1MessageAndErrorPair(sendedMessage: sendedMessage, error: error)
+        self.sendedMessageAndErrorContinuation.yield(pair)
+    }
+    
+    // MARK: - Logging
+    
+    private func logging(sendBytes: Data) {
+        Logger.secs1SendBytes.notice("\(self.loggingString(bytes: sendBytes))")
+    }
+    
+    private func logging(receiveBytes: Data) {
+        Logger.secs1ReceiveBytes.notice("\(self.loggingString(bytes: receiveBytes))")
+    }
+    
+    private func loggingString(bytes: Data) -> String {
+        let hexString = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        return "[\(hexString)]"
+    }
+    
+    private func loggingTimeoutT1() {
+        Logger.communicator.warning("SECS-I Timeout-T1")
+    }
+    
+    private func loggingTimeoutT2() {
+        Logger.communicator.warning("SECS-I Timeout-T2")
+    }
+    
+    private func loggingTimeoutT4() {
+        Logger.communicator.warning("SECS-I Timeout-T4")
+    }
+    
+    private func logging(unexpected: UInt8, expected: UInt8) {
+        func toHex(_ byte: UInt8) -> String {
+            return String(format: "%02X", byte)
+        }
+        let hexUnexpected = toHex(unexpected)
+        let hexExpected = toHex(expected)
+        Logger.communicator.warning("receive unexpected: \"\(hexUnexpected)\", expected: \"\(hexExpected)\"")
+    }
+    
+    private func loggingOutOfRange(length: UInt8) {
+        Logger.communicator.warning("length byte out of range: \(length)")
+    }
+    
+    private func loggingSumCheckError(bytes: Data) {
+        Logger.communicator.warning("sum check error: \(self.loggingString(bytes: bytes))")
+    }
+    
+    private func loggingNotFirstBlock(bytes: Data) {
+        Logger.communicator.warning("not first block: \(self.loggingString(bytes: bytes))")
     }
     
 }
