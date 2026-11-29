@@ -1,8 +1,8 @@
 //
-//  File.swift
+//  SECS1Circuit.swift
 //  swift-semi-secs
 //
-//  Created by 清水健太 on 2026/11/05.
+//  Created by kenta-shimizu on 2026/11/05.
 //
 
 import Foundation
