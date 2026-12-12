@@ -99,9 +99,6 @@ public struct HSMSMessage: SECSMessage {
         case actived
         case notReady
         case alreadyUsed
-        case entityUnknown
-        case entityAlreadyUsed
-        case entityActived
         
         case unknown
         
@@ -115,12 +112,6 @@ public struct HSMSMessage: SECSMessage {
                 return 0x02
             case .alreadyUsed:
                 return 0x03
-            case .entityUnknown:
-                return 0x04
-            case .entityAlreadyUsed:
-                return 0x05
-            case .entityActived:
-                return 0x06
             case .unknown:
                 return 0xFF
             }

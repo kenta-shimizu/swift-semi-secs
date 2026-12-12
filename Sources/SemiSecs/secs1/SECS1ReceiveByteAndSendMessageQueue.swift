@@ -1,5 +1,5 @@
 //
-//  SECS1RecweiveByteAndSendMessageQueue.swift
+//  SECS1ReceiveByteAndSendMessageQueue.swift
 //  swift-semi-secs
 //
 //  Created by kenta-shimizu on 2026/10/28.
@@ -8,7 +8,7 @@
 import Foundation
 import Synchronization
 
-internal final class SECS1RecweiveByteAndSendMessageQueue: Sendable {
+internal final class SECS1ReceiveByteAndSendMessageQueue: Sendable {
     
     private struct Inner: Sendable {
         

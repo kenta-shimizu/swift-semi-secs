@@ -7,6 +7,7 @@
 
 import Foundation
 import Network
+import Synchronization
 
 /// HSMSError.
 public protocol HSMSError: SECSError {
@@ -162,9 +163,9 @@ public enum HSMSNetworkEvent: CustomStringConvertible, CustomDebugStringConverti
 }
 
 /// HSMS Connection mode.
-public enum HSMSConnectionMode: Sendable {
-    case active
-    case passive
+public enum HSMSConnectionMode: Int, AtomicRepresentable, Sendable {
+    case active = 0
+    case passive = 1
 }
 
 /// HSMS config.

@@ -19,15 +19,15 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     public struct Config: HSMSCommunicatorConfig, Sendable {
         
         private final class Inner: Sendable {
-            fileprivate let sessionId = Mutex<UInt16>(10)
-            fileprivate let isEquipment = Mutex<Bool>(true)
+            fileprivate let sessionId = Atomic<UInt16>(10)
+            fileprivate let isEquipment = Atomic<Bool>(true)
             fileprivate let timeout = Mutex<SECSCommunicatorTimeoutConfig>(SECSCommunicatorTimeoutConfig())
-            fileprivate let connectionMode = Mutex<HSMSConnectionMode>(.passive)
+            fileprivate let connectionMode = Atomic<HSMSConnectionMode>(.passive)
             fileprivate let ipAddress = Mutex<String>("")
-            fileprivate let port = Mutex<UInt16>(5000)
-            fileprivate let rebindDuration = Mutex<Duration>(.seconds(10.0))
-            fileprivate let doLinktest = Mutex<Bool>(false)
-            fileprivate let linktestDuration = Mutex<Duration>(.seconds(120.0))
+            fileprivate let port = Atomic<UInt16>(5000)
+            fileprivate let rebindDuration = Atomic<Duration>(.seconds(10.0))
+            fileprivate let doLinktest = Atomic<Bool>(false)
+            fileprivate let linktestDuration = Atomic<Duration>(.seconds(120.0))
         }
         
         private let inner = Inner()
@@ -39,19 +39,19 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
         /// Session-ID.
         public var sessionId: UInt16 {
             get {
-                return self.inner.sessionId.withLock { $0 }
+                return self.inner.sessionId.load(ordering: .acquiring)
             }
             set {
                 guard newValue <= 0x7FFF else {
                     fatalError("Session-ID is 0...0x7FFF")
                 }
-                self.inner.sessionId.withLock { $0 = newValue }
+                self.inner.sessionId.store(newValue, ordering: .releasing)
             }
         }
         
         public var isEquipment: Bool {
-            get { self.inner.isEquipment.withLock { $0 } }
-            set { self.inner.isEquipment.withLock { $0 = newValue } }
+            get { self.inner.isEquipment.load(ordering: .acquiring) }
+            set { self.inner.isEquipment.store(newValue, ordering: .releasing) }
         }
         
         public var timeout: SECSCommunicatorTimeoutConfig {
@@ -60,8 +60,8 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
         }
         
         public var connectionMode: HSMSConnectionMode {
-            get { self.inner.connectionMode.withLock { $0 } }
-            set { self.inner.connectionMode.withLock { $0 = newValue } }
+            get { self.inner.connectionMode.load(ordering: .acquiring) }
+            set { self.inner.connectionMode.store(newValue, ordering: .releasing) }
         }
         
         public var ipAddress: String {
@@ -70,36 +70,36 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
         }
         
         public var port: UInt16 {
-            get { self.inner.port.withLock { $0 } }
-            set { self.inner.port.withLock { $0 = newValue } }
+            get { self.inner.port.load(ordering: .acquiring) }
+            set { self.inner.port.store(newValue, ordering: .releasing) }
         }
         
         public var rebindDuration: Duration {
             get {
-                return self.inner.rebindDuration.withLock { $0 }
+                return self.inner.rebindDuration.load(ordering: .acquiring)
             }
             set {
                 guard newValue > .zero else {
                     fatalError("rebindDuration set value >0.0")
                 }
-                self.inner.rebindDuration.withLock { $0 = newValue }
+                self.inner.rebindDuration.store(newValue, ordering: .releasing)
             }
         }
         
         public var autoLinktest: Bool {
-            get { self.inner.doLinktest.withLock { $0 } }
-            set { self.inner.doLinktest.withLock { $0 = newValue } }
+            get { self.inner.doLinktest.load(ordering: .acquiring) }
+            set { self.inner.doLinktest.store(newValue, ordering: .releasing) }
         }
         
         public var linktestDuration: Duration {
             get {
-                return self.inner.linktestDuration.withLock { $0 }
+                return self.inner.linktestDuration.load(ordering: .acquiring)
             }
             set {
                 guard newValue > .zero else {
                     fatalError("linktestTimeDuration set value >0.0")
                 }
-                self.inner.linktestDuration.withLock { $0 = newValue }
+                self.inner.linktestDuration.store(newValue, ordering: .releasing)
             }
         }
 
@@ -124,12 +124,12 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
         set { self._config.withLock { $0 = newValue } }
     }
     
-    private let _currentHSMSConnectionMode = Mutex<HSMSConnectionMode>(.passive)
+    private let _currentHSMSConnectionMode = Atomic<HSMSConnectionMode>(.passive)
     
     /// current running HSMSConnectionMode
     private var currentHSMSConnectionMode: HSMSConnectionMode {
-        get { self._currentHSMSConnectionMode.withLock { $0 } }
-        set { self._currentHSMSConnectionMode.withLock { $0 = newValue } }
+        get { self._currentHSMSConnectionMode.load(ordering: .acquiring) }
+        set { self._currentHSMSConnectionMode.store(newValue, ordering: .releasing) }
     }
     
     // MARK: -
@@ -138,29 +138,29 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     public init() {
         // messageBuilder
         self.messageBuilder.isEquipment = { [weak self] in
-            return self!.config.isEquipment
+            return self?.config.isEquipment ?? Config().isEquipment
         }
         
         // transactor
         self.transactor.timeoutT3 = { [weak self] in
-            return self!.config.timeout.t3
+            return self?.config.timeout.t3 ?? Config().timeout.t3
         }
         self.transactor.timeoutT6 = { [weak self] in
-            return self!.config.timeout.t6
+            return self?.config.timeout.t6 ?? Config().timeout.t6
         }
         
         // session
         self.session.hsmsSessionId = { [weak self] in
-            return self!.config.sessionId
+            return self?.config.sessionId ?? Config().sessionId
         }
         self.session.isEquipment = { [weak self] in
-            return self!.config.isEquipment
+            return self?.config.isEquipment ?? Config().isEquipment
         }
         self.session.hsmsMessageBuilder = { [weak self] in
-            return self!.messageBuilder
+            return self?.messageBuilder
         }
         self.session.hsmsMessageTransactor = { [weak self] in
-            return self!.transactor
+            return self?.transactor
         }
     }
     
@@ -252,8 +252,7 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
             
             self.session.start()
             
-            let task = Task { [weak self] in
-                guard let self = self else { return }
+            let task = Task {
                 do {
                     while !Task.isCancelled {
                         let mode = self.config.connectionMode
@@ -841,33 +840,20 @@ public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SE
     
     private func newPipeline(connection: NWConnection) -> HSMSMessagePipeline {
         let instance = HSMSMessagePipeline(connection: connection)
-        
         instance.timeoutT8 = { [weak self] in
-            guard let self = self else {
-                return .seconds(6.0)
-            }
-            return self.config.timeout.t8
+            return self?.config.timeout.t8 ?? Config().timeout.t8
         }
-        
         return instance
     }
     
     private func newLinktestTimer() -> HSMSLinktestTimer {
         let instance = HSMSLinktestTimer()
-        
         instance.autoLinktest = { [weak self] in
-            guard let self = self else {
-                return false
-            }
-            return self.config.autoLinktest
+            return self?.config.autoLinktest ?? Config().autoLinktest
         }
         instance.linktestDuration = { [weak self] in
-            guard let self = self else {
-                return .seconds(120.0)
-            }
-            return self.config.linktestDuration
+            return self?.config.linktestDuration ?? Config().linktestDuration
         }
-        
         return instance
     }
 

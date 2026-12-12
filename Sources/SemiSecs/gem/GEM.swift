@@ -8,23 +8,49 @@
 import Foundation
 import Synchronization
 
+/// GEMSendError.
+public enum GEMSendError: SECSSendError {
+    
+    case sendFailedByCommunicatorShutdowned
+    
+    public var description: String {
+        let type = String(describing: type(of: self))
+        
+        switch self {
+        case .sendFailedByCommunicatorShutdowned:
+            return "\(type).sendFailedByCommunicatorShutdowned"
+        }
+    }
+    
+    public var debugDescription: String {
+        return self.description;
+    }
+}
+
 public final class GEM: Sendable {
     
     internal init() {
         // Nothing
     }
     
-    private let __gem = Mutex<(@Sendable () -> any SECSMessageSendable)?>(nil)
+    private let __gem = Mutex<(@Sendable () -> (any SECSMessageSendable)?)?>(nil)
     
-    internal var _communicator: (@Sendable () -> any SECSMessageSendable)? {
+    internal var _communicator: (@Sendable () -> (any SECSMessageSendable)?)? {
         get { self.__gem.withLock { $0 } }
         set { self.__gem.withLock { $0 = newValue } }
     }
     
-    internal var communicator: any SECSMessageSendable {
-        get { self._communicator!() }
+    internal var communicator: (any SECSMessageSendable)? {
+        get { self._communicator?() }
     }
     
+    internal func communicatorOrThrowing() throws -> any SECSMessageSendable {
+        guard let communicator = self.communicator else {
+            throw GEMSendError.sendFailedByCommunicatorShutdowned
+        }
+        return communicator
+    }
+
     private let __deviceId = Mutex<(@Sendable () -> UInt16)?>(nil)
     
     internal var _deviceId: (@Sendable () -> UInt16)? {

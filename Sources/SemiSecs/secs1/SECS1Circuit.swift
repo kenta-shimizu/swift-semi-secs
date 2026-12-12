@@ -23,7 +23,7 @@ internal final class SECS1Circuit: Sendable {
     }
     
     private let startAndShutdown = StartAndShutdown()
-    private let queue = SECS1RecweiveByteAndSendMessageQueue()
+    private let queue = SECS1ReceiveByteAndSendMessageQueue()
     private let (receiveMessageStream, receiveMessageContinuation) = AsyncStream.makeStream(of: SECS1Message.self)
     private let (receiveBlockStream, receiveBlockContinuation) = AsyncStream.makeStream(of: SECS1Message.Block.self)
     private let (sendedMessageAndErrorStream, sendedMessageAndErrorContinuation) = AsyncStream.makeStream(of: SendedSECS1MessageAndErrorPair.self)
@@ -232,7 +232,7 @@ internal final class SECS1Circuit: Sendable {
                 return nil
             }
             
-            guard (10...254).contains(lengthByte) else {
+            guard 10...254 ~= lengthByte else {
                 try await innerGarbageReceiveBytes()
                 self.send(byte: NAK)
                 self.loggingOutOfRange(length: lengthByte)

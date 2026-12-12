@@ -1,5 +1,5 @@
 //
-//  SECS1RecweiveByteAndSendMessageQueueTests.swift
+//  SECS1ReceiveByteAndSendMessageQueueTests.swift
 //  swift-semi-secs
 //
 //  Created by kenta-shimizu on 2026/10/31.
@@ -9,7 +9,7 @@ import Testing
 import Foundation
 @testable import SemiSecs
 
-struct SECS1RecweiveByteAndSendMessageQueueTests {
+struct SECS1ReceiveByteAndSendMessageQueueTests {
     
     private func createSECS1Message() -> SECS1Message {
         let builder = SECS1MessageBuilder()
@@ -22,7 +22,7 @@ struct SECS1RecweiveByteAndSendMessageQueueTests {
         
         let sendMessage = createSECS1Message()
         
-        let queue = SECS1RecweiveByteAndSendMessageQueue()
+        let queue = SECS1ReceiveByteAndSendMessageQueue()
         
         // pollByte nil
         try #expect(queue.pollReceiveByte() == nil)
@@ -123,7 +123,7 @@ struct SECS1RecweiveByteAndSendMessageQueueTests {
         
         let sendMessage = createSECS1Message()
         
-        let queue = SECS1RecweiveByteAndSendMessageQueue()
+        let queue = SECS1ReceiveByteAndSendMessageQueue()
         
         // SendMessage
         Task {
@@ -157,7 +157,7 @@ struct SECS1RecweiveByteAndSendMessageQueueTests {
     
     @Test func testPollTimeout() async throws {
         
-        let queue = SECS1RecweiveByteAndSendMessageQueue()
+        let queue = SECS1ReceiveByteAndSendMessageQueue()
         let b: UInt8 = 1
         
         // timeout
@@ -185,7 +185,7 @@ struct SECS1RecweiveByteAndSendMessageQueueTests {
     
     @Test func testPollCapacityTimeout() async throws {
         
-        let queue = SECS1RecweiveByteAndSendMessageQueue()
+        let queue = SECS1ReceiveByteAndSendMessageQueue()
         let d2 = Data([0x01, 0x02])
         let d3 = d2 + Data([0x03])
         

@@ -57,43 +57,43 @@ public final class SECS1Facade: SECSCommunicator, SECS1MessageSendable, SECSMess
         
         // MessageBuilder
         self.messageBuilder.deviceId = { [weak self] in
-            return self!.config!().deviceId
+            return self?.config?().deviceId ?? 0
         }
         self.messageBuilder.isEquipment = { [weak self] in
-            return self!.config!().isEquipment
+            return self?.config?().isEquipment ?? false
         }
         
         // transactor
         self.transactor.timeoutT3 = { [weak self] in
-            return self!.config!().timeout.t3
+            return self?.config?().timeout.t3 ?? SECSCommunicatorTimeoutConfig().t3
         }
         
         // circuit
         self.circuit.timeoutT1 = { [weak self] in
-            return self!.config!().timeout.t1
+            return self?.config?().timeout.t1 ?? SECSCommunicatorTimeoutConfig().t1
         }
         self.circuit.timeoutT2 = { [weak self] in
-            return self!.config!().timeout.t2
+            return self?.config?().timeout.t2 ?? SECSCommunicatorTimeoutConfig().t2
         }
         self.circuit.timeoutT4 = { [weak self] in
-            return self!.config!().timeout.t4
+            return self?.config?().timeout.t4 ?? SECSCommunicatorTimeoutConfig().t4
         }
         self.circuit.retry = { [weak self] in
-            return self!.config!().retry
+            return self?.config?().retry ?? 0
         }
         self.circuit.isMaster = { [weak self] in
-            return self!.config!().isMaster
+            return self?.config?().isMaster ?? false
         }
         
         // GEM
         self._gem._communicator = { [weak self] in
-            return self!
+            return self
         }
         self._gem._deviceId = { [weak self] in
-            return self!.config!().deviceId
+            return self?.config?().deviceId ?? 0
         }
         self._gem._isEquipment = { [weak self] in
-            return self!.config!().isEquipment
+            return self?.config?().isEquipment ?? false
         }
     }
     

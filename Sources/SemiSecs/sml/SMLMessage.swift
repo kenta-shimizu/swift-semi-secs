@@ -21,7 +21,7 @@ public struct SMLMessage: CustomStringConvertible, Sendable {
     public private(set) var secs2Body: (any SECS2BodyProvider)?
     
     internal init(stream: UInt8, function: UInt8, wbit: Bool, secs2Body: (any SECS2BodyProvider)? = nil) {
-        guard (0...127).contains(stream) else {
+        guard 0...127 ~= stream else {
             fatalError("stream is in (0...127). stream: \"\(stream)\"")
         }
         self.stream = stream

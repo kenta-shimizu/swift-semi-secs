@@ -16,7 +16,7 @@ public struct SECS1Message: SECSMessage, Sendable {
         private let _data: Data
         
         public init?(data: Data) {
-            guard (13...257).contains(data.count) else {
+            guard 13...257 ~= data.count else {
                 return nil
             }
             self._data = data

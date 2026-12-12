@@ -19,14 +19,14 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
     public struct Config: SECS1CommunicatorConfig {
         
         private final class Inner: Sendable {
-            fileprivate let deviceId = Mutex<UInt16>(10)
-            fileprivate let isEquipment = Mutex<Bool>(false)
-            fileprivate let isMaster = Mutex<Bool>(false)
+            fileprivate let deviceId = Atomic<UInt16>(10)
+            fileprivate let isEquipment = Atomic<Bool>(false)
+            fileprivate let isMaster = Atomic<Bool>(false)
             fileprivate let timeout = Mutex<SECSCommunicatorTimeoutConfig>(SECSCommunicatorTimeoutConfig())
-            fileprivate let retry = Mutex<Int>(3)
+            fileprivate let retry = Atomic<Int>(3)
             fileprivate let ipAddress = Mutex<String>("")
-            fileprivate let port = Mutex<UInt16>(23000)
-            fileprivate let reconnectDuration = Mutex<Duration>(.seconds(10.0))
+            fileprivate let port = Atomic<UInt16>(23000)
+            fileprivate let reconnectDuration = Atomic<Duration>(.seconds(10.0))
         }
         
         private let inner = Inner()
@@ -37,24 +37,24 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
         
         public var deviceId: UInt16 {
             get {
-                return self.inner.deviceId.withLock { $0 }
+                return self.inner.deviceId.load(ordering: .acquiring)
             }
             set {
                 guard newValue <= 0x7FFF else {
                     fatalError("Device-ID is 0...0x7FFF")
                 }
-                self.inner.deviceId.withLock { $0 = newValue }
+                self.inner.deviceId.store(newValue, ordering: .releasing)
             }
         }
         
         public var isEquipment: Bool {
-            get { self.inner.isEquipment.withLock { $0 } }
-            set { self.inner.isEquipment.withLock { $0 = newValue } }
+            get { self.inner.isEquipment.load(ordering: .acquiring) }
+            set { self.inner.isEquipment.store(newValue, ordering: .releasing) }
         }
         
         public var isMaster: Bool {
-            get { self.inner.isMaster.withLock { $0 } }
-            set { self.inner.isMaster.withLock { $0 = newValue } }
+            get { self.inner.isMaster.load(ordering: .acquiring) }
+            set { self.inner.isMaster.store(newValue, ordering: .releasing) }
         }
         
         public var timeout: SECSCommunicatorTimeoutConfig {
@@ -64,13 +64,13 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
         
         public var retry: Int {
             get {
-                return self.inner.retry.withLock { $0 }
+                return self.inner.retry.load(ordering: .acquiring)
             }
             set {
                 guard newValue >= 0 else {
                     fatalError("retry is >=0")
                 }
-                self.inner.retry.withLock { $0 = newValue }
+                self.inner.retry.store(newValue, ordering: .releasing)
             }
         }
         
@@ -82,20 +82,20 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
         
         /// Port
         public var port: UInt16 {
-            get { self.inner.port.withLock { $0 } }
-            set { self.inner.port.withLock { $0 = newValue } }
+            get { self.inner.port.load(ordering: .acquiring) }
+            set { self.inner.port.store(newValue, ordering: .releasing) }
         }
         
         /// Reconnect duration
         public var reconnectDuration: Duration {
             get {
-                return self.inner.reconnectDuration.withLock { $0 }
+                return self.inner.reconnectDuration.load(ordering: .acquiring)
             }
             set {
                 guard newValue > .zero else {
                     fatalError("reconnectDuration set value >0.0")
                 }
-                self.inner.reconnectDuration.withLock { $0 = newValue }
+                self.inner.reconnectDuration.store(newValue, ordering: .releasing)
             }
         }
     }
@@ -133,7 +133,7 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
     
     public init() {
         self.facade.config = { [weak self] in
-            return self!.config
+            return self?.config ?? Config()
         }
         self.facade.sender = { [weak self] in
             guard let self = self else { return }
@@ -246,9 +246,7 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
         Task { [weak self] in
             guard let self = self else { return }
 
-            let task = Task { [weak self] in
-                guard let self = self else { return }
-                
+            let task = Task {
                 while !Task.isCancelled {
                     Logger.communicator.notice("SECS1CommunicatorOnTcpIpClient connectionPerform start")
                     try await self.connectPerform(queue: queue)

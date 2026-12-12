@@ -11,7 +11,7 @@ This package is SEMI-SECS communication implementation on Swift6.
 - SECS-I (SEMI-E4, on TCP/IP) 
 - SECS-II (SEMI-E5)
 - GEM (SEMI-E30, partially)
-- HSMS-SS (SEMI-E37.1)
+- HSMS-SS (SEMI-E37, E37.1)
 - [SML (PEER Group)](https://www.peergroup.com/expertise/resources/secs-message-language/)
 
 ## Setup
