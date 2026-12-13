@@ -13,7 +13,7 @@ import Synchronization
 /// HSMS-SS-Communicator
 public final class HSMSSSCommunicator: HSMSCommunicator, HSMSMessageSendable, SECSMessageReceivable, HSMSConnectionStateDetectable, Sendable {
     
-    /// HSMS-SS communicator Config.
+    /// HSMS-SS Communicator Config.
     ///
     /// - Note: Although declared as a `struct`, this type has **reference semantics**.
     public struct Config: HSMSCommunicatorConfig, Sendable {

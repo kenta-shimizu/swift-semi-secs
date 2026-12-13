@@ -69,7 +69,7 @@ public enum SECS1WaitReplyError: SECSWaitReplyError, SECS1Error {
     }
 }
 
-/// SECS1 config.
+/// SECS1 Communicator Config.
 public protocol SECS1CommunicatorConfig: SECSCommunicatorConfig {
     
     /// Device-ID

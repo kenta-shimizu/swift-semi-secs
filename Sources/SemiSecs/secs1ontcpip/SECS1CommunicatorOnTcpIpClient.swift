@@ -10,7 +10,9 @@ import os
 import Synchronization
 import Network
 
-/// SECS-I Communicator on TCP/IP Client
+/// SECS-I Communicator on TCP/IP Client.
+///
+/// - Note: This class is paired with ``SECS1CommunicatorOnTcpIpServer``.
 public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
     
     /// SECS-I Communicator on TCP/IP Client Config.
@@ -74,13 +76,13 @@ public final class SECS1CommunicatorOnTcpIpClient: SECS1Communicator, Sendable {
             }
         }
         
-        /// IP Address
+        /// Connect IP Address
         public var ipAddress: String {
             get { self.inner.ipAddress.withLock { $0 } }
             set { self.inner.ipAddress.withLock { $0 = newValue } }
         }
         
-        /// Port
+        /// Connect Port Number
         public var port: UInt16 {
             get { self.inner.port.load(ordering: .acquiring) }
             set { self.inner.port.store(newValue, ordering: .releasing) }

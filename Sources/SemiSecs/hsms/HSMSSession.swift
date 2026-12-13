@@ -115,13 +115,13 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
     // MARK: -
     
     internal init() {
-        self._gem._communicator = { [weak self] in
+        self._gem.communicatorSupplier = { [weak self] in
             return self
         }
-        self._gem._deviceId = { [weak self] in
+        self._gem.deviceIdSupplier = { [weak self] in
             return self?.hsmsSessionId?() ?? 0
         }
-        self._gem._isEquipment = { [weak self] in
+        self._gem.isEquipmentSupplier = { [weak self] in
             return self?.isEquipment?() ?? false
         }
     }

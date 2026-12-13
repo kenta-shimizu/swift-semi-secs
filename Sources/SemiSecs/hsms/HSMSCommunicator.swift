@@ -168,7 +168,7 @@ public enum HSMSConnectionMode: Int, AtomicRepresentable, Sendable {
     case passive = 1
 }
 
-/// HSMS config.
+/// HSMS Communicator Config.
 public protocol HSMSCommunicatorConfig: SECSCommunicatorConfig {
     
     /// HSMS connection mode.

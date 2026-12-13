@@ -86,13 +86,13 @@ public final class SECS1Facade: SECSCommunicator, SECS1MessageSendable, SECSMess
         }
         
         // GEM
-        self._gem._communicator = { [weak self] in
+        self._gem.communicatorSupplier = { [weak self] in
             return self
         }
-        self._gem._deviceId = { [weak self] in
+        self._gem.deviceIdSupplier = { [weak self] in
             return self?.config?().deviceId ?? 0
         }
-        self._gem._isEquipment = { [weak self] in
+        self._gem.isEquipmentSupplier = { [weak self] in
             return self?.config?().isEquipment ?? false
         }
     }

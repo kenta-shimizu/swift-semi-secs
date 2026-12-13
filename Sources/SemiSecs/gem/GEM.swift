@@ -27,21 +27,22 @@ public enum GEMSendError: SECSSendError {
     }
 }
 
+/// GEM
 public final class GEM: Sendable {
     
     internal init() {
         // Nothing
     }
     
-    private let __gem = Mutex<(@Sendable () -> (any SECSMessageSendable)?)?>(nil)
+    private let _communicatorSupplier = Mutex<(@Sendable () -> (any SECSMessageSendable)?)?>(nil)
     
-    internal var _communicator: (@Sendable () -> (any SECSMessageSendable)?)? {
-        get { self.__gem.withLock { $0 } }
-        set { self.__gem.withLock { $0 = newValue } }
+    internal var communicatorSupplier: (@Sendable () -> (any SECSMessageSendable)?)? {
+        get { self._communicatorSupplier.withLock { $0 } }
+        set { self._communicatorSupplier.withLock { $0 = newValue } }
     }
     
     internal var communicator: (any SECSMessageSendable)? {
-        get { self._communicator?() }
+        get { self.communicatorSupplier?() }
     }
     
     internal func communicatorOrThrowing() throws -> any SECSMessageSendable {
@@ -51,26 +52,28 @@ public final class GEM: Sendable {
         return communicator
     }
 
-    private let __deviceId = Mutex<(@Sendable () -> UInt16)?>(nil)
+    private let _deviceId = Mutex<(@Sendable () -> UInt16)?>(nil)
     
-    internal var _deviceId: (@Sendable () -> UInt16)? {
-        get { self.__deviceId.withLock { $0 } }
-        set { self.__deviceId.withLock { $0 = newValue } }
+    internal var deviceIdSupplier: (@Sendable () -> UInt16)? {
+        get { self._deviceId.withLock { $0 } }
+        set { self._deviceId.withLock { $0 = newValue } }
     }
     
+    /// Device-ID
     public var deviceId: UInt16 {
-        get { self._deviceId!() }
+        get { self.deviceIdSupplier!() }
     }
     
-    private let __isEquipment = Mutex<(@Sendable () -> Bool)?>(nil)
+    private let _isEquipmentSupplier = Mutex<(@Sendable () -> Bool)?>(nil)
     
-    internal var _isEquipment: (@Sendable () -> Bool)? {
-        get { self.__isEquipment.withLock { $0 } }
-        set { self.__isEquipment.withLock { $0 = newValue } }
+    internal var isEquipmentSupplier: (@Sendable () -> Bool)? {
+        get { self._isEquipmentSupplier.withLock { $0 } }
+        set { self._isEquipmentSupplier.withLock { $0 = newValue } }
     }
     
+    /// true if communicator is equipment, otherwise false.
     public var isEquipment: Bool {
-        get { self._isEquipment!() }
+        get { self.isEquipmentSupplier!() }
     }
     
     /// GEMError

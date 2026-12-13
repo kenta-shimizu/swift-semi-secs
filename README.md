@@ -186,7 +186,7 @@ host.didReceivePrimaryDataSECSMessage = { primaryMessage in
 //     <A  "ON FIRE">      // ALTX (2)
 // >. 
 
-// send S5F1 and await response-message
+// Parse S5F1 secs2Body
 if let secs2Body = primaryMessage.secs2Body {
     let alcd: UInt8?  = secs2Body.uint8Value(at: 0, 0)
     let alid: UInt32? = secs2Body.uint32Value(at: 1, 0)
@@ -227,7 +227,7 @@ try await host.reply(
 
 ## Detect communication state
 
-### Set handler
+### Set update handler
 
 ```swift
 host.didUpdateCommunicationState = { communicating in
@@ -235,7 +235,7 @@ host.didUpdateCommunicationState = { communicating in
 }
 ```
 
-### Wait until communicating
+### (A)wait until communicating
 
 ```swift
 try await host.untilCommunicating()

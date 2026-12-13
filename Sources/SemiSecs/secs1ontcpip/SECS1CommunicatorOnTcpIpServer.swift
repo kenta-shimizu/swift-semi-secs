@@ -11,6 +11,8 @@ import Synchronization
 import Network
 
 /// SECS-I Communicator on TCP/IP Server
+///
+/// - Note: This class is paired with ``SECS1CommunicatorOnTcpIpClient``.
 public final class SECS1CommunicatorOnTcpIpServer: SECS1Communicator, Sendable {
     
     /// SECS-I Communicator on TCP/IP Server Config.
@@ -73,7 +75,7 @@ public final class SECS1CommunicatorOnTcpIpServer: SECS1Communicator, Sendable {
             }
         }
         
-        /// Port
+        /// Bind Port Number
         public var port: UInt16 {
             get { self.inner.port.load(ordering: .acquiring) }
             set { self.inner.port.store(newValue, ordering: .releasing) }
