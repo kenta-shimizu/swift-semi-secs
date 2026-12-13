@@ -8,9 +8,10 @@ This package is SEMI-SECS communication implementation on Swift6.
 
 ## Supports
 
+- SECS-I (SEMI-E4, on TCP/IP) 
 - SECS-II (SEMI-E5)
 - GEM (SEMI-E30, partially)
-- HSMS-SS (SEMI-E37.1)
+- HSMS-SS (SEMI-E37, E37.1)
 - [SML (PEER Group)](https://www.peergroup.com/expertise/resources/secs-message-language/)
 
 ## Setup
@@ -31,7 +32,7 @@ import SemiSecs
 ### HSMS-SS Active
 
 ```swift
-// Host communicator instance
+// Host/Active communicator instance
 let host = HSMSSSCommunicator()
 host.config.connectionMode   = .active
 host.config.ipAddress        = "127.0.0.1"
@@ -52,7 +53,7 @@ try host.start()
 ### HSMS-SS Passive
 
 ```swift
-// Equipment communicator instance
+// Equipment/Passive communicator instance
 let equip = HSMSSSCommunicator()
 equip.config.connectionMode = .passive
 equip.config.port           = 5000
@@ -67,6 +68,47 @@ equip.config.rebindDuration = .seconds(10.0)
 
 // start
 try equip.start()
+```
+
+### SECS-I Communicator on TCP/IP Client
+
+```swift
+// Host/Client communicator instance
+let client = SECS1CommunicatorOnTcpIpClient()
+client.config.ipAddress         = "127.0.0.1"
+client.config.port              = 23001
+client.config.deviceId          = 10
+client.config.isMaster          = false
+client.config.isEquipment       = false
+client.config.timeout.t1        = .seconds( 1.0)
+client.config.timeout.t2        = .seconds(15.0)
+client.config.timeout.t3        = .seconds(45.0)
+client.config.timeout.t4        = .seconds(45.0)
+client.config.retry             = 3
+client.config.reconnectDuration = .seconds( 5.0)
+
+// start
+try client.start()
+```
+
+### SECS-I Communicator on TCP/IP Server
+
+```swift
+// Equipment/Server communicator instance
+let server = SECS1CommunicatorOnTcpIpServer()
+server.config.port           = 23001
+server.config.deviceId       = 10
+server.config.isMaster       = true
+server.config.isEquipment    = true
+server.config.timeout.t1     = .seconds( 1.0)
+server.config.timeout.t2     = .seconds(15.0)
+server.config.timeout.t3     = .seconds(45.0)
+server.config.timeout.t4     = .seconds(45.0)
+server.config.retry          = 3
+server.config.rebindDuration = .seconds( 5.0)
+
+// start
+try server.start()
 ```
 
 ### Shutdown
@@ -144,7 +186,7 @@ host.didReceivePrimaryDataSECSMessage = { primaryMessage in
 //     <A  "ON FIRE">      // ALTX (2)
 // >. 
 
-// send S5F1 and await response-message
+// Parse S5F1 secs2Body
 if let secs2Body = primaryMessage.secs2Body {
     let alcd: UInt8?  = secs2Body.uint8Value(at: 0, 0)
     let alid: UInt32? = secs2Body.uint32Value(at: 1, 0)
@@ -185,7 +227,7 @@ try await host.reply(
 
 ## Detect communication state
 
-### Set handler
+### Set update handler
 
 ```swift
 host.didUpdateCommunicationState = { communicating in
@@ -193,7 +235,7 @@ host.didUpdateCommunicationState = { communicating in
 }
 ```
 
-### Wait until communicating
+### (A)wait until communicating
 
 ```swift
 try await host.untilCommunicating()

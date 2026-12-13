@@ -11,12 +11,12 @@ import Synchronization
 
 internal final class NWListenerStreamWrapper: Sendable {
     
-    internal final class NWConnectionAndDispatchQueue: Sendable {
+    internal struct NWConnectionAndDispatchQueue: Sendable {
         
         internal let connection: NWConnection
         internal let queue: DispatchQueue
         
-        internal init(connection: NWConnection, queue: DispatchQueue) {
+        fileprivate init(connection: NWConnection, queue: DispatchQueue) {
             self.connection = connection
             self.queue = queue
         }

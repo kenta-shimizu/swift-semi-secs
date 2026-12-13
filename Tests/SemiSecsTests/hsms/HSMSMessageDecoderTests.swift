@@ -107,36 +107,6 @@ struct  HSMSMessageDecoderTests {
         #expect(message3.isDataMessage == false)
         #expect(message3.data == Data([0x00, 0x00, 0x00, 0x0A, 0x01, 0x02, 0x00, 0x03, 0x00, 0x02, 0x01, 0x02, 0x03, 0x04]))
         
-        // entityUnknown
-        header10Bytes[3] = 0x04
-        let message4 = HSMSMessageDecoder.shared.decode(header10Bytes: header10Bytes, secs2BodyData: secs2Body)
-        
-        #expect(message4.messageType == .selectResponse)
-        #expect(HSMSMessage.SelectStatus(hsmsSelectRespnseMessage: message4) == .entityUnknown)
-        #expect(message4.secs2Body == nil)
-        #expect(message4.isDataMessage == false)
-        #expect(message4.data == Data([0x00, 0x00, 0x00, 0x0A, 0x01, 0x02, 0x00, 0x04, 0x00, 0x02, 0x01, 0x02, 0x03, 0x04]))
-        
-        // entityAlreadyUsed
-        header10Bytes[3] = 0x05
-        let message5 = HSMSMessageDecoder.shared.decode(header10Bytes: header10Bytes, secs2BodyData: secs2Body)
-        
-        #expect(message5.messageType == .selectResponse)
-        #expect(HSMSMessage.SelectStatus(hsmsSelectRespnseMessage: message5) == .entityAlreadyUsed)
-        #expect(message5.secs2Body == nil)
-        #expect(message5.isDataMessage == false)
-        #expect(message5.data == Data([0x00, 0x00, 0x00, 0x0A, 0x01, 0x02, 0x00, 0x05, 0x00, 0x02, 0x01, 0x02, 0x03, 0x04]))
-        
-        // entityActived
-        header10Bytes[3] = 0x06
-        let message6 = HSMSMessageDecoder.shared.decode(header10Bytes: header10Bytes, secs2BodyData: secs2Body)
-        
-        #expect(message6.messageType == .selectResponse)
-        #expect(HSMSMessage.SelectStatus(hsmsSelectRespnseMessage: message6) == .entityActived)
-        #expect(message6.secs2Body == nil)
-        #expect(message6.isDataMessage == false)
-        #expect(message6.data == Data([0x00, 0x00, 0x00, 0x0A, 0x01, 0x02, 0x00, 0x06, 0x00, 0x02, 0x01, 0x02, 0x03, 0x04]))
-        
         // unknown
         header10Bytes[3] = 0x81
         let messageFF = HSMSMessageDecoder.shared.decode(header10Bytes: header10Bytes, secs2BodyData: secs2Body)

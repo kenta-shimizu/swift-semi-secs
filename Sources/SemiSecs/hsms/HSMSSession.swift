@@ -48,7 +48,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
             guard self.connection == nil else { return false }
             self.connection = connection
             for s in state {
-                self.hsmsConnectionStateUpdateNotifier.yield(s)
+                self.hsmsConnectionStateUpdateNotifier.update(s)
                 self.logging(state: s)
             }
             return true
@@ -56,7 +56,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         
         internal mutating func set(state: HSMSConnectionState...) {
             for s in state {
-                self.hsmsConnectionStateUpdateNotifier.yield(s)
+                self.hsmsConnectionStateUpdateNotifier.update(s)
                 self.logging(state: s)
             }
         }
@@ -98,16 +98,16 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         set { self._isEquipment.withLock { $0 = newValue } }
     }
     
-    private let _hsmsMessageBuilder = Mutex<(@Sendable () -> HSMSMessageBuildable)?>(nil)
+    private let _hsmsMessageBuilder = Mutex<(@Sendable () -> HSMSMessageBuildable?)?>(nil)
 
-    internal var hsmsMessageBuilder: (@Sendable () -> HSMSMessageBuildable)? {
+    internal var hsmsMessageBuilder: (@Sendable () -> HSMSMessageBuildable?)? {
         get { self._hsmsMessageBuilder.withLock { $0 } }
         set { self._hsmsMessageBuilder.withLock { $0 = newValue } }
     }
     
-    private let _hsmsMessageTransactor = Mutex<(@Sendable () -> HSMSMessageTransactor)?>(nil)
+    private let _hsmsMessageTransactor = Mutex<(@Sendable () -> HSMSMessageTransactor?)?>(nil)
     
-    internal var hsmsMessageTransactor: (@Sendable () -> HSMSMessageTransactor)? {
+    internal var hsmsMessageTransactor: (@Sendable () -> HSMSMessageTransactor?)? {
         get { self._hsmsMessageTransactor.withLock { $0 } }
         set { self._hsmsMessageTransactor.withLock { $0 = newValue } }
     }
@@ -115,14 +115,14 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
     // MARK: -
     
     internal init() {
-        self._gem._communicator = { [weak self] in
-            return self!
+        self._gem.communicatorSupplier = { [weak self] in
+            return self
         }
-        self._gem._deviceId = { [weak self] in
-            return self!.hsmsSessionId!()
+        self._gem.deviceIdSupplier = { [weak self] in
+            return self?.hsmsSessionId?() ?? 0
         }
-        self._gem._isEquipment = { [weak self] in
-            return self!.isEquipment!()
+        self._gem.isEquipmentSupplier = { [weak self] in
+            return self?.isEquipment?() ?? false
         }
     }
     
@@ -133,9 +133,10 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
             let stream = self.connectionAndState.withLock { $0.hsmsConnectionStateUpdateNotifier.stateUpdateStream() }
             for await state in stream {
                 self._didUpdateHSMSConnectionState.accept(state)
-                self.communicatableNotifier.yield(state == .selected)
+                self.communicatableNotifier.update(state == .selected)
             }
         }
+        
         // SECS-Communicate-State notifier
         Task { [weak self] in
             guard let self = self else { return  }
@@ -144,6 +145,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
                 self._didUpdateCommunicationState.accept(state)
             }
         }
+        
         // Receive SECS-Message observer
         Task { [weak self] in
             guard let self = self else { return }
@@ -171,7 +173,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
 
     public var didUpdateCommunicationState: ((Bool) -> Void)? {
         get { self._didUpdateCommunicationState.consumer }
-        set { self._didUpdateCommunicationState.consumer = newValue }
+        set { self._didUpdateCommunicationState.consumer = newValue}
     }
     
     private let _didUpdateHSMSConnectionState = MutexConsumerWrapper<HSMSConnectionState>()
@@ -226,26 +228,32 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         return builder
     }
     
-    private func interSendAndAwaitResponse(message: HSMSMessage) async throws -> HSMSMessage? {
+    private func innerSendAndAwaitResponse(message: HSMSMessage) async throws -> HSMSMessage? {
         let connection = self.connectionAndState.withLock { $0.connection }
+        guard let transactor = self.hsmsMessageTransactor?() else {
+            throw HSMSSendError.sendFailedByCommunicatorShutdowned(message: message, connection: connection)
+        }
         guard let connection = connection else {
             throw HSMSSendError.sendFailedByNotConnected(message: message)
         }
-        return try await self.hsmsMessageTransactor!().sendAndAwaitResponse(message: message, connection: connection)
+        return try await transactor.sendAndAwaitResponse(message: message, connection: connection)
     }
     
-    private func interSend(message: HSMSMessage) async throws {
+    private func innerSend(message: HSMSMessage) async throws {
         let connection = self.connectionAndState.withLock { $0.connection }
+        guard let transactor = self.hsmsMessageTransactor?() else {
+            throw HSMSSendError.sendFailedByCommunicatorShutdowned(message: message, connection: connection)
+        }
         guard let connection = connection else {
             throw HSMSSendError.sendFailedByNotConnected(message: message)
         }
-        try await self.hsmsMessageTransactor!().send(message: message, connection: connection)
+        try await transactor.send(message: message, connection: connection)
     }
     
     @discardableResult
     public func send(message: HSMSMessage) async throws -> HSMSMessage? {
         do {
-            return try await self.interSendAndAwaitResponse(message: message)
+            return try await self.innerSendAndAwaitResponse(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -258,7 +266,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildPrimaryData(sessionId: self.sessionId, smlMessage: smlMessage)
-            return try await self.interSendAndAwaitResponse(message: message)
+            return try await self.innerSendAndAwaitResponse(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -270,7 +278,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildResponseData(primaryMessage: primaryMessage, smlMessage: smlMessage)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -283,7 +291,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildSelectRequest(sessionId: self.sessionId)
-            return try await self.interSendAndAwaitResponse(message: message)
+            return try await self.innerSendAndAwaitResponse(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -295,7 +303,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildSelectResponse(selectRequest: selectRequest, selectStatus: selectStatus)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -308,7 +316,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildDeselectRequest(sessionId: self.sessionId)
-            return try await self.interSendAndAwaitResponse(message: message)
+            return try await self.innerSendAndAwaitResponse(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -320,7 +328,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildDeselectResponse(deselectRequest: deselectRequest, deselectStatus: deselectStatus)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -333,7 +341,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildLinktestRequest(sessionId: self.sessionId)
-            return try await self.interSendAndAwaitResponse(message: message)
+            return try await self.innerSendAndAwaitResponse(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -345,7 +353,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildLinktestResponse(linktestRequest: linktestRequest)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -357,7 +365,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildRejectRequest(referenceMessage: referenceMessage, rejectReason: rejectReason, byte2: byte2)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
@@ -369,7 +377,7 @@ public final class  HSMSSession: HSMSMessageSendable, SECSMessageReceivable, HSM
         do {
             let builder = try self.messageBuilderOrThrowing()
             let message = builder.buildSeparateRequest(sessionId: self.sessionId)
-            try await self.interSend(message: message)
+            try await self.innerSend(message: message)
         }
         catch {
             Logger.communicator.error("\(error)")
